@@ -1,0 +1,28 @@
+*{box-sizing:border-box}
+html,body{margin:0;background:#F4F4F2;color:#1F1D1A;font-family:Inter,"Helvetica Neue",Arial,sans-serif;line-height:1.55}
+a{color:#1F1D1A}
+.wrap{max-width:980px;margin:0 auto;padding:28px 24px 64px}
+.top{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #1F1D1A;padding-bottom:14px;margin-bottom:40px}
+.top img{height:28px;width:auto}
+.top .tag{font-size:.8125rem;font-weight:700;color:#5A5650}
+h1{font-size:clamp(2rem,1.2rem + 2.6vw,3rem);line-height:1.08;letter-spacing:-.02em;margin:0 0 12px;font-weight:800}
+h2{font-size:1.25rem;margin:32px 0 10px}
+.lead{font-size:1.125rem;max-width:60ch;margin:0 0 28px}
+.card{background:#fff;border:1px solid #1F1D1A;border-radius:12px;padding:28px;max-width:520px}
+label{display:block;font-weight:700;font-size:.9375rem;margin:0 0 6px}
+input,textarea,select{width:100%;font:inherit;padding:11px 12px;border:1px solid #1F1D1A;border-radius:8px;background:#fff;margin:0 0 18px}
+textarea{min-height:140px}
+.btn{display:inline-block;font:700 1rem/1 inherit;font-family:inherit;padding:14px 22px;border-radius:999px;border:1px solid #1F1D1A;background:#1F1D1A;color:#fff;cursor:pointer;text-decoration:none}
+.btn.secondary{background:#fff;color:#1F1D1A}
+.btn:disabled{opacity:.5;cursor:default}
+.small{font-size:.875rem;color:#5A5650}
+.msg{margin:14px 0 0;font-weight:600}
+.msg.err{color:#8A1C1C}
+.hide{display:none!important}
+.linkbtn{background:none;border:0;padding:0;font:inherit;text-decoration:underline;cursor:pointer;color:#1F1D1A}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #1F1D1A;font-size:.9rem}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #D6D3CC;vertical-align:top}
+th{font-size:.8125rem;border-bottom:1px solid #1F1D1A}
+.stats{display:flex;gap:40px;flex-wrap:wrap;margin:8px 0 24px}
+.stats div b{display:block;font-size:1.75rem;line-height:1.1}
+.foot{margin-top:56px;border-top:1px solid #D6D3CC;padding-top:14px;font-size:.8125rem;color:#5A5650}

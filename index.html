@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Intentional IEP · Sign in</title><meta name="robots" content="noindex">
+<link rel="stylesheet" href="iep.css"></head>
+<body>
+<div class="wrap" id="shell">
+  <div class="top"><img src="logo.png" alt="Intentional Education"><span class="tag">The Intentional IEP</span></div>
+  <div id="loading" class="hide"><p class="lead">Opening your course…</p></div>
+  <div id="signin" class="hide">
+    <h1>Sign in to The Intentional IEP</h1>
+    <p class="lead">Use the email you purchased with, or the email your school enrolled, and your course key. Your work saves to your account, so you can continue on any device.</p>
+    <form class="card" id="form">
+      <label for="email">Email</label><input id="email" type="email" autocomplete="email" required>
+      <label for="key">Course key</label><input id="key" type="text" autocomplete="off" spellcheck="false" required>
+      <button class="btn" id="go" type="submit">Sign in</button>
+      <p class="msg err hide" id="err"></p>
+      <p class="small" style="margin-top:18px">Bought the course yourself? Your course key is the license key in your Payhip receipt email. Enrolled by your school? Your key is in the email from your school. School administrators sign in on the <a href="admin.html">administrator page</a>.</p>
+    </form>
+  </div>
+  <div id="nolicense" class="hide">
+    <h1>No active license for this email</h1>
+    <p class="lead" id="nlmsg">This email does not have an active license for The Intentional IEP.</p>
+    <p><button class="btn secondary" onclick="IEP.signOut()">Sign in with a different email</button> <a class="btn secondary hide" id="toadmin" href="admin.html">Go to my administrator page</a></p>
+  </div>
+  <p class="foot">Professional development, not legal advice. © 2026 Intentional Education LLC · info@intentionaleducation.us</p>
+</div>
+<script src="common.js"></script>
+<script>
+(function () {
+  var KEY = 'intentional-iep:v1';
+  var $ = function (id) { return document.getElementById(id); };
+  function show(id) { ['loading', 'signin', 'nolicense'].forEach(function (x) { $(x).classList.toggle('hide', x !== id); }); }
+
+  // Saves the course's own progress to the learner's account. Runs inside the course page.
+  var SYNC = "(function(){var K='intentional-iep:v1',API='" + IEP.API + "',t=null,last=null;" +
+    "function a(){try{return JSON.parse(localStorage.getItem('iep-auth'))}catch(e){return null}}" +
+    "async function tok(){var x=a();if(!x)return null;if(x.expires_at*1000>Date.now()+60000)return x.access_token;var r=await fetch(API+'/api/public/refresh',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({refresh_token:x.refresh_token})});if(!r.ok)return null;var j=await r.json();localStorage.setItem('iep-auth',JSON.stringify(j.session));return j.session.access_token}" +
+    "async function push(keep){var s=localStorage.getItem(K);if(!s||s===last)return;var st;try{st=JSON.parse(s)}catch(e){return}var issue=!!(st.responses&&st.responses['cert.date']);var tk=await tok();if(!tk)return;try{var r=await fetch(API+'/api/state',{method:'PUT',keepalive:!!keep&&s.length<60000,headers:{'content-type':'application/json',authorization:'Bearer '+tk},body:JSON.stringify({state:st,issue_certificate:issue})});if(r.ok)last=s}catch(e){}}" +
+    "var o=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){o.apply(this,arguments);if(this===localStorage&&k===K){clearTimeout(t);t=setTimeout(push,2500)}};" +
+    "addEventListener('pagehide',function(){push(true)});document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')push(true)});setInterval(push,30000);" +
+    "document.addEventListener('DOMContentLoaded',function(){var b=document.createElement('button');b.textContent='Sign out';b.setAttribute('style','position:fixed;right:14px;bottom:14px;z-index:9999;font:600 13px/1 Inter,Arial,sans-serif;padding:9px 14px;border:1px solid #1F1D1A;border-radius:999px;background:#fff;color:#1F1D1A;cursor:pointer');b.onclick=async function(){await push(false);localStorage.removeItem('iep-auth');localStorage.removeItem(K);location.reload()};document.body.appendChild(b)})})();";
+
+  async function open() {
+    show('loading');
+    var me = await IEP.call('/api/me');
+    if (me.status === 401) { show('signin'); return; }
+    if (!me.data.entitled) {
+      $('nlmsg').textContent = me.data.reason === 'school_license_ended'
+        ? 'Your school’s license for The Intentional IEP has ended. Please ask your school administrator about renewal.'
+        : 'This email does not have an active license for The Intentional IEP. Use the email you purchased with or the email your school enrolled.';
+      if (me.data.admin_of && me.data.admin_of.length) $('toadmin').classList.remove('hide');
+      show('nolicense'); return;
+    }
+    var st = await IEP.call('/api/state');
+    if (st.data.state) localStorage.setItem(KEY, JSON.stringify(st.data.state)); else localStorage.removeItem(KEY);
+    var app = await IEP.call('/api/app', { raw: true });
+    if (app.status !== 200) { show('signin'); $('err').textContent = IEP.ERR.server_error; $('err').classList.remove('hide'); return; }
+    var html = app.data.replace(/<head>/i, '<head><script>' + SYNC + '<\/script>');
+    document.open(); document.write(html); document.close();
+  }
+
+  $('form').addEventListener('submit', async function (e) {
+    e.preventDefault(); $('go').disabled = true; $('err').classList.add('hide');
+    var r = await IEP.signIn($('email').value, $('key').value);
+    $('go').disabled = false;
+    if (!r.ok) { $('err').textContent = IEP.ERR[r.error] || IEP.ERR.server_error; $('err').classList.remove('hide'); return; }
+    if (r.role === 'admin') { location.href = 'admin.html'; return; }
+    open();
+  });
+
+  if (IEP.auth()) open(); else show('signin');
+})();
+</script>
+</body></html>

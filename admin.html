@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Intentional IEP · School administrator</title><meta name="robots" content="noindex">
+<link rel="stylesheet" href="iep.css"></head>
+<body>
+<div class="wrap">
+  <div class="top"><img src="logo.png" alt="Intentional Education"><span class="tag">The Intentional IEP · School administrator</span></div>
+
+  <div id="signin" class="hide">
+    <h1>School administrator sign-in</h1>
+    <p class="lead">Sign in with your email and the administrator key from your welcome email. From here you enroll educators and see how far each person has gotten.</p>
+    <form class="card" id="form">
+      <label for="email">Email</label><input id="email" type="email" autocomplete="email" required>
+      <label for="key">Administrator key</label><input id="key" type="text" autocomplete="off" spellcheck="false" required>
+      <button class="btn" id="go" type="submit">Sign in</button>
+      <p class="msg err hide" id="err"></p>
+      <p class="small" style="margin-top:18px">Lost your key? <button type="button" class="linkbtn" id="lost">Email me a new administrator key</button>.</p>
+      <p class="msg hide" id="lostmsg">If that email is a school administrator, a new key is on its way. Check your inbox in a few minutes.</p>
+    </form>
+  </div>
+
+  <div id="notadmin" class="hide">
+    <h1>This email is not a school administrator</h1>
+    <p class="lead">Educators sign in on the <a href="index.html">course page</a>.</p>
+    <button class="btn secondary" onclick="IEP.signOut()">Sign in with a different email</button>
+  </div>
+
+  <div id="panel" class="hide">
+    <h1 id="school">Your school</h1>
+    <p class="small" id="meta"></p>
+    <div class="stats">
+      <div><b id="sUsed">0</b>licenses used</div><div><b id="sStarted">0</b>started</div><div><b id="sDone">0</b>completed</div>
+    </div>
+
+    <h2>Enroll educators</h2>
+    <p class="small">One educator per line: email, then a comma, then their first and last name. Each person gets an email with their own course key. Check spelling before you send: for 48 hours, and only until the educator first opens the course, you can remove a person and free the license.</p>
+    <textarea id="people" placeholder="jordan.lee@school.org, Jordan Lee"></textarea>
+    <button class="btn" id="send">Enroll and send course keys</button>
+    <p class="msg hide" id="sendmsg"></p>
+
+    <h2>Your educators</h2>
+    <p class="small">Progress updates as each educator works. You see where each person is, their knowledge check results and their certificate, never their written answers. <button class="linkbtn" id="csv">Download as a spreadsheet file</button></p>
+    <div style="overflow-x:auto"><table><thead><tr><th>Educator</th><th>Where they are</th><th>Round 1 lessons</th><th>Case lessons</th><th>Knowledge checks passed</th><th>Final Mastery Check</th><th>Last active</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+    <p style="margin-top:28px"><button class="btn secondary" onclick="IEP.signOut()">Sign out</button></p>
+  </div>
+  <p class="foot">Questions about your school’s licenses: info@intentionaleducation.us · © 2026 Intentional Education LLC</p>
+</div>
+<script src="common.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var ORG = null, DATA = null;
+  function show(id) { ['signin', 'notadmin', 'panel'].forEach(function (x) { $(x).classList.toggle('hide', x !== id); }); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function day(d) { return d ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''; }
+
+  async function load() {
+    var me = await IEP.call('/api/me');
+    if (me.status === 401) { show('signin'); return; }
+    if (!me.data.admin_of || !me.data.admin_of.length) { show('notadmin'); return; }
+    ORG = me.data.admin_of[0].id;
+    var r = await IEP.call('/api/admin/roster?org=' + ORG);
+    DATA = r.data; render(); show('panel');
+  }
+  function render() {
+    var o = DATA.org, p = DATA.people;
+    $('school').textContent = o.name;
+    $('meta').textContent = o.seats + ' licenses' + (o.expires_at ? ' · access ends ' + day(o.expires_at) : '');
+    $('sUsed').textContent = DATA.used + ' of ' + o.seats;
+    $('sStarted').textContent = p.filter(function (x) { return x.started; }).length;
+    $('sDone').textContent = p.filter(function (x) { return x.completed; }).length;
+    $('rows').innerHTML = p.length ? p.map(function (x) {
+      var act = '<button class="linkbtn" data-resend="' + esc(x.email) + '">Send a new key</button>' + (x.can_correct ? '<br><button class="linkbtn" data-remove="' + esc(x.email) + '">Remove</button>' : '');
+      return '<tr><td><b>' + esc(x.name || '') + '</b><br>' + esc(x.email) + '</td><td>' + esc(x.place) + (x.certificate ? '<br><span class="small">Certificate ' + esc(x.certificate) + '</span>' : '') +
+        '</td><td>' + esc(x.round1) + '</td><td>' + esc(x.cases) + '</td><td>' + esc(x.checks) + '</td><td>' + esc(x.final) + '</td><td>' + esc(day(x.last_active)) + '</td><td>' + act + '</td></tr>';
+    }).join('') : '<tr><td colspan="8">No educators enrolled yet.</td></tr>';
+  }
+  $('rows').addEventListener('click', async function (e) {
+    var t = e.target, email = t.getAttribute('data-resend') || t.getAttribute('data-remove'); if (!email) return;
+    if (t.hasAttribute('data-remove') && !confirm('Remove ' + email + ' and free the license?')) return;
+    t.disabled = true;
+    var r = await IEP.call(t.hasAttribute('data-resend') ? '/api/admin/resend' : '/api/admin/remove', { method: 'POST', body: { org: ORG, email: email } });
+    t.textContent = r.status === 200 ? (t.hasAttribute('data-resend') ? 'New key sent' : 'Removed') : 'Could not complete';
+    if (t.hasAttribute('data-remove') && r.status === 200) load();
+  });
+  $('send').addEventListener('click', async function () {
+    var people = $('people').value.split(/\n/).map(function (l) { var i = l.indexOf(','); return i < 0 ? { email: l.trim(), name: '' } : { email: l.slice(0, i).trim(), name: l.slice(i + 1).trim() }; }).filter(function (x) { return x.email; });
+    if (!people.length) return;
+    $('send').disabled = true;
+    var r = await IEP.call('/api/admin/enroll', { method: 'POST', body: { org: ORG, people: people } });
+    $('send').disabled = false;
+    var res = (r.data.results || []), words = { sent: 'enrolled, key sent', bad_email: 'check the email address', no_seats: 'no licenses left', taken: 'already licensed elsewhere', enrolled_email_failed: 'enrolled, email did not send' };
+    $('sendmsg').innerHTML = res.map(function (x) { return esc(x.email) + ': ' + esc(words[x.result] || x.result) + (x.key ? ' (key ' + esc(x.key) + ')' : ''); }).join('<br>') || 'Something went wrong. Please try again.';
+    $('sendmsg').classList.remove('hide');
+    if (res.some(function (x) { return x.result === 'sent' || x.result === 'enrolled_email_failed'; })) { $('people').value = ''; load(); }
+  });
+  $('csv').addEventListener('click', function () {
+    var rows = [['Name', 'Email', 'Where they are', 'Round 1 lessons', 'Case lessons', 'Knowledge checks passed', 'Final Mastery Check', 'Certificate', 'Enrolled', 'Last active', 'Completed']]
+      .concat(DATA.people.map(function (x) { return [x.name || '', x.email, x.place, x.round1, x.cases, x.checks, x.final, x.certificate || '', day(x.enrolled), day(x.last_active), day(x.completed)]; }));
+    var csv = rows.map(function (r) { return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(','); }).join('\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'intentional-iep-progress.csv'; a.click();
+  });
+  $('form').addEventListener('submit', async function (e) {
+    e.preventDefault(); $('go').disabled = true; $('err').classList.add('hide');
+    var r = await IEP.signIn($('email').value, $('key').value); $('go').disabled = false;
+    if (!r.ok) { $('err').textContent = IEP.ERR[r.error] || IEP.ERR.server_error; $('err').classList.remove('hide'); return; }
+    load();
+  });
+  $('lost').addEventListener('click', async function () {
+    var em = $('email').value.trim(); if (!em) { $('email').focus(); return; }
+    await fetch(IEP.API + '/api/public/admin-key', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: em }) });
+    $('lostmsg').classList.remove('hide');
+  });
+  if (IEP.auth()) load(); else show('signin');
+})();
+</script>
+</body></html>
